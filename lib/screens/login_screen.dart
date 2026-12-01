@@ -105,7 +105,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (e) {
       // Ver en consola el motivo real (solo para depurar)
-      debugPrint('Login error: ${e is FirebaseAuthException ? e.code : e}');
+      debugPrint('Microsoft sign-in error: ${e is FirebaseAuthException ? '${e.code} | ${e.message}' : e}');
       //5.8 Si Firebase rechaza el login, apagar loading, osito triste y mensaje global
       if (!mounted) return;
       setState(() {
@@ -153,6 +153,45 @@ class _LoginScreenState extends State<LoginScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(content: Text('Google sign-in was cancelled or failed')),
+        );
+    }
+  }
+
+  // Inicio de sesión con Microsoft (proveedor habilitado en Firebase)
+  Future<void> _onMicrosoftSignIn() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final provider = MicrosoftAuthProvider();
+      if (kIsWeb) {
+        await FirebaseAuth.instance.signInWithPopup(provider);
+      } else {
+        await FirebaseAuth.instance.signInWithProvider(provider);
+      }
+
+      if (!mounted) return;
+      _trigSuccess?.fire();
+      await Future.delayed(const Duration(seconds: 2));
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ProductsScreen()),
+      );
+    } catch (e) {
+      debugPrint('Microsoft sign-in error: ${e is FirebaseAuthException ? e.code : e}');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      _trigFail?.fire();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Microsoft sign-in was cancelled or failed')),
         );
     }
   }
@@ -422,6 +461,23 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     label: const Text('Continue with Google'),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+                // Botón "Continue with Microsoft"
+                SizedBox(
+                  width: screenSize.width,
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _onMicrosoftSignIn,
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.0),
+                      ),
+                    ),
+                    icon: const Icon(Icons.window, color: Colors.blue),
+                    label: const Text('Continue with Microsoft'),
                   ),
                 ),
 
